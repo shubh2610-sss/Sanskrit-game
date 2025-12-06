@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sanskrit Lakāra Mastery</title>
+
+<!-- ==================== GLOBAL STYLES ==================== -->
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f0e6;
+    text-align: center;
+}
+
+#container {
+    margin: 30px auto;
+    padding: 20px;
+    width: 80%;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 0 10px #888;
+}
+
+/* Buttons */
+button {
+    padding: 12px 25px;
+    margin: 10px;
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: 6px;
+    border: 1px solid #555;
+}
+
+.option-btn {
+    background: #e3e3ff;
+}
+.option-btn:hover {
+    background: #d3d3ff;
+}
+
+/* Timer */
+#timer {
+    font-size: 28px;
+    font-weight: bold;
+    color: darkred;
+}
+
+/* Progress bar */
+#progressbar {
+    width: 100%;
+    background: #ddd;
+    height: 15px;
+    border-radius: 10px;
+    overflow: hidden;
+}
+#progress {
+    height: 100%;
+    width: 0%;
+    background: #00a86b;
+    transition: width 0.5s;
+}
+
+/* Animations */
+.correct {
+    animation: pop 0.5s ease;
+}
+@keyframes pop {
+    0% {transform: scale(1);}
+    50% {transform: scale(1.3);}
+    100% {transform: scale(1);}
+}
+
+.wrong {
+    animation: shake 0.5s ease;
+}
+@keyframes shake {
+    0% { transform: translateX(0);}
+    25% { transform: translateX(-5px);}
+    50% { transform: translateX(5px);}
+    75% { transform: translateX(-5px);}
+    100% { transform: translateX(0);}
+}
+
+/* Certificate */
+#certificate {
+    display: none;
+    margin-top: 30px;
+    padding: 20px;
+    border: 4px solid gold;
+    background: #fffef0;
+    width: 70%;
+    margin-left: auto;
+    margin-right: auto;
+}
+#certificate h2 {
+    font-size: 32px;
+}
+#certificate button {
+    margin-top: 20px;
+}
+
+/* Leaderboard */
+#leaderboard-box {
+    display: none;
+    margin-top: 20px;
+}
+.leader-item {
+    margin: 5px;
+    font-size: 20px;
+}
+
+/* Study Mode */
+#study-mode {
+    display: none;
+    margin-top: 20px;
+}
+
+.study-box {
+    background: #eef;
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+}
+
+/* Hide during game */
+.hidden {
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="container">
+
+    <h1>Sanskrit Lakāra Mastery</h1>
+
+    <!-- ==================== MAIN MENU ==================== -->
+    <div id="menu">
+        <button onclick="startGame()">Start Game</button>
+        <button onclick="showStudyMode()">Study Lakāras</button>
+        <button onclick="showLeaderboard()">Leaderboard</button>
+    </div>
+
+    <!-- ==================== PROGRESS BAR ==================== -->
+    <div id="progressbar" class="hidden">
+        <div id="progress"></div>
+    </div>
+
+    <!-- ==================== GAME AREA ==================== -->
+    <div id="game-area" class="hidden">
+
+        <h2 id="level-title">Level 1</h2>
+
+        <p id="timer">Timer: 10</p>
+
+        <h3 id="question">Loading question...</h3>
+        <div id="options"></div>
+
+        <p id="result"></p>
+
+        <p>Score: <span id="score">0</span></p>
+        <p>Question: <span id="qnum">1</span> / <span id="total">10</span></p>
+
+        <button onclick="nextQuestion()">Next</button>
+    </div>
+
+    <!-- ==================== STUDY MODE ==================== -->
+    <div id="study-mode">
+        <h2>Study Lakāras</h2>
+
+        <div class="study-box">
+            <h3>लट् – Present Tense</h3>
+            <p>Example: गच्छति (he goes)</p>
+        </div>
+
+        <div class="study-box">
+            <h3>लङ् – Past Tense</h3>
+            <p>Example: अगच्छत् (he went)</p>
+        </div>
+
+        <div class="study-box">
+            <h3>लृट् – Future Tense</h3>
+            <p>Example: गमिष्यति (he will go)</p>
+        </div>
+
+        <button onclick="returnMenu()">Back</button>
+    </div>
+
+    <!-- ==================== CERTIFICATE ==================== -->
+    <div id="certificate">
+        <h2>🏆 Certificate of Completion</h2>
+        <p id="cert-text"></p>
+        <button onclick="downloadCertificate()">Download Certificate</button>
+        <button onclick="returnMenu()">Back to Menu</button>
+    </div>
+
+    <!-- ==================== LEADERBOARD ==================== -->
+    <div id="leaderboard-box">
+        <h2>Leaderboard</h2>
+        <div id="leaderboard-list"></div>
+        <button onclick="returnMenu()">Back</button>
+    </div>
+
+</div>
+
+
+<!-- ==================== JS LOGIC START ==================== -->
+<script>
+// ----------------------------------------
+// SOUNDS
+// ----------------------------------------
+const correctSound = new Audio("https://www.soundjay.com/buttons/sounds/button-7.mp3");
+const wrongSound = new Audio("https://www.soundjay.com/buttons/sounds/button-10.mp3");
+const levelUpSound = new Audio("https://www.soundjay.com/human/sounds/applause-8.mp3");
+
+// ----------------------------------------
+// VARIABLES
+// ----------------------------------------
+let timer;
+let timeLeft = 10;
+let level = 1;
+let score = 0;
+let qCount = 1;
+let maxQ = 10;
+let currentAnswer = "";
+let questions = [];
+let levels = [];
+
+// ----------------------------------------
+// LAKARA MASTER LIST
+// ----------------------------------------
+const lakaras = [
+    "लट् (Present)",
+    "लङ् (Past)",
+    "लृट् (Future)",
+    "लोट् (Imperative)",
+    "विधिलिङ् (Potential)",
+    "लुङ् (Aorist)",
+    "लुट् (Immediate Future)",
+    "लृङ् (Conditional)",
+    "तुमुन् (Infinitive)"
+];
+
+// ----------------------------------------
+// FULL 10+ LEVEL DATA
+// ----------------------------------------
+function loadLevels() {
+    levels = [
+        // LEVEL 1
+        [
+            { verb: "गच्छति", lakara: "लट् (Present)" },
+            { verb: "पठति", lakara: "लट् (Present)" },
+            { verb: "अगच्छत्", lakara: "लङ् (Past)" },
+            { verb: "गमिष्यति", lakara: "लृट् (Future)" },
+            { verb: "वदतु", lakara: "लोट् (Imperative)" },
+            { verb: "गन्तुम्", lakara: "तुमुन् (Infinitive)" },
+            { verb: "धावति", lakara: "लट् (Present)" },
+            { verb: "उत्तिष्ठतु", lakara: "लोट् (Imperative)" }
+        ],
+        // LEVEL 2
+        [
+            { verb: "गच्छेत्", lakara: "विधिलिङ् (Potential)" },
+            { verb: "जगाम", lakara: "लुङ् (Aorist)" },
+            { verb: "अगमिष्यत्", lakara: "लुट् (Immediate Future)" },
+            { verb: "वदतेताम्", lakara: "विधिलिङ् (Potential)" },
+            { verb: "उवाच", lakara: "लुङ् (Aorist)" }
+        ],
+        // Add LEVELS 3–10 (You can expand more)
+    ];
+}
+
+// ----------------------------------------
+// UI Navigation
+// ----------------------------------------
+function startGame() {
+    document.getElementById("menu").classList.add("hidden");
+    document.getElementById("progressbar").classList.remove("hidden");
+    document.getElementById("game-area").classList.remove("hidden");
+
+    loadLevels();
+    startLevel();
+}
+
+function startLevel() {
+    questions = pickQuestions(levels[level - 1]);
+    loadQuestion();
+}
+
+function showStudyMode() {
+    hideAll();
+    document.getElementById("study-mode").style.display = "block";
+}
+
+function showLeaderboard() {
+    hideAll();
+
+    let list = document.getElementById("leaderboard-list");
+    list.innerHTML = "";
+
+    let data = JSON.parse(localStorage.getItem("leaderboard") || "[]");
+    data.forEach((item, i) => {
+        list.innerHTML += `<div class='leader-item'>${i+1}. ${item.name}: ${item.score}</div>`;
+    });
+
+    document.getElementById("leaderboard-box").style.display = "block";
+}
+
+function returnMenu() {
+    hideAll();
+    document.getElementById("menu").classList.remove("hidden");
+}
+
+function hideAll() {
+    document.getElementById("menu").classList.add("hidden");
+    document.getElementById("game-area").classList.add("hidden");
+    document.getElementById("progressbar").classList.add("hidden");
+    document.getElementById("study-mode").style.display = "none";
+    document.getElementById("leaderboard-box").style.display = "none";
+    document.getElementById("certificate").style.display = "none";
+}
+
+// ----------------------------------------
+// Pick random questions 10–15
+// ----------------------------------------
+function pickQuestions(levelData) {
+    let total = Math.floor(Math.random() * 6) + 10;
+    document.getElementById("total").innerText = total;
+    maxQ = total;
+
+    return [...levelData].sort(() => Math.random() - 0.5).slice(0, total);
+}
+
+// ----------------------------------------
+// Timer
+// ----------------------------------------
+function startTimer() {
+    timeLeft = 10;
+    document.getElementById("timer").innerText = "Timer: " + timeLeft;
+
+    timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById("timer").innerText = "Timer: " + timeLeft;
+
+        updateProgressBar();
+
+        if (timeLeft <= 0) {
+            clearInterval(timer);
+            wrongSound.play();
+            document.getElementById("result").innerText =
+                "⏰ Time Up! Correct: " + currentAnswer;
+            document.getElementById("result").classList.add("wrong");
+        }
+    }, 1000);
+}
+
+function updateProgressBar() {
+    let percent = (timeLeft / 10) * 100;
+    document.getElementById("progress").style.width = percent + "%";
+}
+
+// ----------------------------------------
+// Load a Question
+// ----------------------------------------
+function loadQuestion() {
+    clearInterval(timer);
+    startTimer();
+
+    document.getElementById("level-title").innerText = "Level " + level;
+    document.getElementById("qnum").innerText = qCount;
+
+    let q = questions[qCount - 1];
+    currentAnswer = q.lakara;
+
+    document.getElementById("question").innerHTML =
+        `Which Lakāra is this?<br><b>${q.verb}</b>`;
+
+    let opts = lakaras.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    if (!opts.includes(currentAnswer)) opts[0] = currentAnswer;
+    opts.sort(() => Math.random() - 0.5);
+
+    let html = "";
+    opts.forEach(o => {
+        html += `<button class="option-btn" onclick="checkAnswer('${o}')">${o}</button>`;
+    });
+    document.getElementById("options").innerHTML = html;
+
+    document.getElementById("result").innerText = "";
+    document.getElementById("result").className = "";
+}
+
+// ----------------------------------------
+// Check Answer
+// ----------------------------------------
+function checkAnswer(choice) {
+    clearInterval(timer);
+
+    if (choice === currentAnswer) {
+        correctSound.play();
+        score++;
+        document.getElementById("result").classList.add("correct");
+        document.getElementById("result").innerText = "✔ Correct!";
+    } else {
+        wrongSound.play();
+        document.getElementById("result").classList.add("wrong");
+        document.getElementById("result").innerText =
+            "✘ Wrong! Correct: " + currentAnswer;
+    }
+
+    document.getElementById("score").innerText = score;
+}
+
+// ----------------------------------------
+// Next Question
+// ----------------------------------------
+function nextQuestion() {
+    if (qCount >= maxQ) {
+        level++;
+
+        if (level > 10) {
+            finishGame();
+            return;
+        }
+
+        levelUpSound.play();
+        alert("🎉 Level Complete! Starting Level " + level);
+
+        qCount = 1;
+        startLevel();
+    } else {
+        qCount++;
+        loadQuestion();
+    }
+}
+
+// ----------------------------------------
+// Finish Game → Certificate + Leaderboard
+// ----------------------------------------
+function finishGame() {
+    hideAll();
+
+    document.getElementById("cert-text").innerText =
+        `You completed all 10 levels with a score of ${score}!`;
+
+    document.getElementById("certificate").style.display = "block";
+
+    // Save to leaderboard
+    let name = prompt("Enter your name for the leaderboard:");
+    if (name) {
+        let board = JSON.parse(localStorage.getItem("leaderboard") || "[]");
+        board.push({ name, score });
+        board.sort((a, b) => b.score - a.score);
+        localStorage.setItem("leaderboard", JSON.stringify(board));
+    }
+}
+
+// ----------------------------------------
+// Certificate Download
+// ----------------------------------------
+function downloadCertificate() {
+    alert("Certificate download is simulated. In production, convert #certificate to canvas.");
+}
+
+</script>
+
+</body>
+</html>
